@@ -1,0 +1,373 @@
+<title>Skullgirls — Sprite &amp; Frame-Data Viewer</title>
+<style>
+  :root{
+    --ground:#131019; --panel:#1c1826; --panel2:#241f30; --line:#2e2840;
+    --ink:#ece7f2; --muted:#8f88a6; --accent:#f5b431; --accent-dim:#c79420;
+    --hurt:#39d98a; --hit:#ff5277; --push:#4d9dff;
+    --grid:rgba(146,132,170,.10); --stage:#0e0b14;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 8px 30px rgba(0,0,0,.45);
+    --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --ground:#efecf3; --panel:#ffffff; --panel2:#f5f2fa; --line:#e0dae9;
+      --ink:#1d1826; --muted:#6a627d; --accent:#b6851a; --accent-dim:#8f6712;
+      --grid:rgba(60,40,90,.09); --stage:#e7e2f0;
+      --shadow:0 1px 0 rgba(255,255,255,.6), 0 8px 26px rgba(60,40,90,.14); }
+  }
+  :root[data-theme="dark"]{ --ground:#131019; --panel:#1c1826; --panel2:#241f30; --line:#2e2840;
+    --ink:#ece7f2; --muted:#8f88a6; --accent:#f5b431; --grid:rgba(146,132,170,.10); --stage:#0e0b14;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 8px 30px rgba(0,0,0,.45); }
+  :root[data-theme="light"]{ --ground:#efecf3; --panel:#ffffff; --panel2:#f5f2fa; --line:#e0dae9;
+    --ink:#1d1826; --muted:#6a627d; --accent:#b6851a; --grid:rgba(60,40,90,.09); --stage:#e7e2f0;
+    --shadow:0 1px 0 rgba(255,255,255,.6), 0 8px 26px rgba(60,40,90,.14); }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{background:var(--ground);color:var(--ink);font-family:var(--sans);
+    font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px;height:100vh;box-sizing:border-box}
+
+  /* header */
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;
+    border-bottom:1px solid var(--line);padding-bottom:16px}
+  .brand{display:flex;flex-direction:column;gap:4px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+  h1{margin:0;font-size:38px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;line-height:.98;text-wrap:balance}
+  .sub{color:var(--muted);font-size:13.5px;max-width:52ch}
+  .sub b{color:var(--ink);font-weight:600}
+  main{display:grid;grid-template-columns:var(--railw,196px) 6px minmax(0,1fr) 260px;gap:10px;
+    align-items:stretch;flex:1;min-height:0}
+  .railgrip{cursor:col-resize;align-self:stretch;border-radius:3px;position:relative}
+  .railgrip::after{content:"";position:absolute;inset:0 2px;background:var(--line);border-radius:2px;opacity:.6}
+  .railgrip:hover::after,.railgrip.drag::after{background:var(--accent);opacity:1}
+  @media (max-width:880px){ main{grid-template-columns:1fr} .railgrip{display:none} .rail{order:2} .inspector{order:3} }
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .card h2{margin:0;padding:12px 14px 10px;font-family:var(--mono);font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+
+  /* move rail */
+  .rail{overflow-y:auto;min-height:0;max-height:100%;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .grp{padding:8px 8px 10px}
+  .grp .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent-dim);padding:6px 6px 4px}
+  .mv{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+    padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--ink);
+    font-family:var(--mono);font-size:13px;cursor:pointer;text-align:left}
+  .mv:hover{background:var(--panel2)}
+  .mv[aria-current="true"]{background:var(--accent);color:#241a02;font-weight:700}
+  .mv .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mv .n{color:var(--muted);font-size:11px;flex:none}
+  .mv[aria-current="true"] .n{color:#5a4408}
+  .mv:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* stage */
+  .stagewrap{align-self:start;overflow-y:auto;min-height:0;max-height:100%;display:flex;flex-direction:column;gap:0}
+  .stage{position:relative;height:440px;background:
+      radial-gradient(120% 80% at 50% 12%, rgba(245,180,49,.05), transparent 60%),
+      var(--stage);overflow:hidden}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  .spriteholder{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:64px}
+  .spriteholder img{image-rendering:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+  .fcount{position:absolute;top:12px;right:14px;font-family:var(--mono);font-size:12px;color:var(--muted);
+    background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+  :root[data-theme="light"] .fcount{background:rgba(255,255,255,.5)}
+
+  /* transport */
+  .transport{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);
+    background:var(--panel);flex-wrap:wrap}
+  .btn{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--ink);background:var(--panel2);
+    border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#241a02;border-color:var(--accent);font-weight:700}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #play{min-width:104px}
+  #prev,#next{min-width:88px}
+  .spinner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:12px;background:color-mix(in srgb,var(--stage) 72%,transparent);z-index:5}
+  .spinner.on{display:flex}
+  .spinner .ring{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);
+    border-top-color:var(--accent);animation:spin 0.9s linear infinite}
+  .spinner .msg{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.spinner .ring{animation:none;border-top-color:var(--line)}}
+  .scrub{flex:1;min-width:140px;display:flex;align-items:center;gap:10px}
+  input[type=range]{flex:1;accent-color:var(--accent);height:4px}
+  .speed{display:flex;gap:4px}
+  .speed .btn{padding:6px 8px}
+  .speed .btn[aria-pressed="true"]{background:var(--accent);color:#241a02;border-color:var(--accent)}
+
+  /* inspector */
+  .inspector{display:flex;flex-direction:column;gap:16px;overflow-y:auto;min-height:0;max-height:100%}
+  .diagram{padding:12px 14px 6px}
+  .diagram canvas{width:100%;height:186px;display:block;background:
+      linear-gradient(var(--grid) 1px,transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/22px 22px,
+      var(--panel2);border:1px solid var(--line);border-radius:8px}
+  .legend{display:flex;gap:14px;padding:10px 14px 12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .swatch{width:10px;height:10px;border-radius:2px;border:1px solid rgba(255,255,255,.25)}
+  .data{padding:4px 14px 14px;font-family:var(--mono);font-size:12px}
+  .drow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+  .drow:first-child{border-top:0}
+  .drow .k{color:var(--muted)}
+  .drow .v{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .drow .v .c{padding:0 2px}
+  .v .hurt{color:var(--hurt)} .v .hit{color:var(--hit)} .v .push{color:var(--push)}
+  footer code{font-family:var(--mono);color:var(--ink);font-size:11.5px}
+  @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="eyebrow">Skullgirls Animation Browser</div>
+      <h1 id="charname">Skullgirls</h1>
+    </div>
+  </header>
+
+  <main>
+    <nav class="rail card" aria-label="Moves">
+      <h2>Character</h2>
+      <select id="charsel" style="width:100%;margin:0 0 12px;padding:8px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-family:var(--mono)"></select>
+      <h2>Moveset</h2>
+      <div id="movelist"></div>
+    </nav>
+    <div class="railgrip" id="railgrip" role="separator" aria-orientation="vertical"
+         aria-label="Resize move list" title="drag to resize"></div>
+
+    <section class="stagewrap card">
+      <div class="stage">
+        <canvas id="floor"></canvas>
+        <div class="spriteholder"><img id="sprite" alt="sprite frame" hidden></div>
+        <div class="fcount" id="fcount"></div>
+        <div class="spinner" id="spin"><div class="ring"></div><div class="msg" id="spinmsg">loading…</div></div>
+      </div>
+      <div class="transport">
+        <button class="btn primary" id="play">❚❚ Pause</button>
+        <button class="btn" id="prev">◄ Step</button>
+        <button class="btn" id="next">Step ►</button>
+        <div class="scrub"><input type="range" id="range" min="0" max="0" value="0"></div>
+        <div class="speed" role="group" aria-label="Speed">
+          <button class="btn" data-sp="1" aria-pressed="true">1 x</button>
+          <button class="btn" data-sp="0.5" aria-pressed="false">1/2 x</button>
+          <button class="btn" data-sp="0.25" aria-pressed="false">1/4 x</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="card">
+        <h2>Frame data</h2>
+        <div class="diagram"><canvas id="boxes" width="460" height="372"></canvas></div>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--hurt)"></i>hurt</span>
+          <span><i class="swatch" style="background:var(--hit)"></i>hit</span>
+          <span><i class="swatch" style="background:var(--push)"></i>push</span>
+        </div>
+        <div class="data" id="framedata"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+let MOVES=[], byId={}, cur=null, fi=0, playing=true, speed=1, acc=0, last=0, ZOOM=1;
+let CHAR=null, GLOBAL_MAX_H=1, charSeq=0;
+function spin(msg){ const sp=el("spin"); if(msg===null){sp.classList.remove("on");}
+  else{ el("spinmsg").textContent=msg; sp.classList.add("on"); } }
+
+function computeZoom(){
+  const st=document.querySelector(".stage");
+  if(st) ZOOM=Math.max(0.2,(st.clientHeight-96)/GLOBAL_MAX_H);
+}
+function refitZoom(){
+  GLOBAL_MAX_H=1;
+  for(const m of MOVES) if(m.data) for(const f of m.data.frames) GLOBAL_MAX_H=Math.max(GLOBAL_MAX_H,f.h);
+  computeZoom();
+}
+
+async function api(p){ const r=await fetch(p); if(!r.ok) throw new Error((await r.json()).error||r.status); return r.json(); }
+
+async function loadRoster(){
+  spin("reading roster…");
+  let chars;
+  try{ chars=await api("/api/characters"); }
+  catch(e){ spin(null); el("movelist").innerHTML=`<div class="lbl">server error: ${e.message}</div>`; return; }
+  spin(null);
+  const sel=el("charsel");
+  sel.innerHTML='<option value="" disabled selected>— select a character —</option>'
+    +chars.map(c=>`<option value="${c.id}">${c.id}${c.cached?" ●":""}</option>`).join("");
+  sel.onchange=()=>{ if(sel.value) loadChar(sel.value); };
+  el("movelist").innerHTML="";
+}
+
+async function loadChar(c){
+  const cseq=++charSeq;
+  for(const m of MOVES) if(m.data) for(const f of m.data.frames)
+    if(f.url && f.url.startsWith("blob:")) URL.revokeObjectURL(f.url);
+  CHAR=c; cur=null; el("sprite").hidden=true; el("fcount").textContent="";
+  el("charname").textContent=c.charAt(0).toUpperCase()+c.slice(1);
+  el("movelist").innerHTML="";
+  spin("reading game files…");
+  let info;
+  try{ info=await api(`/api/char/${c}`); }
+  catch(e){ if(cseq===charSeq){ spin(null); el("movelist").innerHTML=`<div class="lbl">error: ${e.message}</div>`; } return; }
+  if(cseq!==charSeq) return;                 // user switched again mid-load
+  spin(null);
+  MOVES=info.moves.map(m=>({...m,label:m.id,data:null}));
+  byId={}; MOVES.forEach(m=>byId[m.id]=m);
+  buildRail();
+  select(byId["Stand"]?"Stand":MOVES[0].id);
+}
+
+function buildRail(){
+  const ml=el("movelist"); ml.innerHTML="";
+  for(const m of MOVES){                      // engine asset order, unsorted
+    const b=document.createElement("button"); b.className="mv"; b.dataset.mv=m.id;
+    b.innerHTML=`<span class="lb">${m.label}</span><span class="n">${m.frames}f${m.cached||m.data?"":" ○"}</span>`;
+    b.title=m.chain?m.id+"\nchain: "+m.chain.join(" → "):m.id;
+    b.onclick=()=>select(m.id); ml.appendChild(b);
+  }
+}
+
+let selSeq=0;
+async function select(id){
+  const seq=++selSeq;
+  cur=null; fi=0; acc=0;
+  document.querySelectorAll(".mv").forEach(b=>b.setAttribute("aria-current", b.dataset.mv===id));
+  const m=byId[id];
+  if(!m.data){
+    const msg=m.cached?"loading from cache…":`rendering ${m.frames} frame${m.frames>1?"s":""} (first load)…`;
+    el("fcount").textContent=""; spin(msg);
+    el("sprite").hidden=true;
+    try{ m.data=await api(`/api/char/${CHAR}/move/${encodeURIComponent(id)}`); }
+    catch(e){ spin(null); el("fcount").textContent="error: "+e.message; return; }
+    m.cached=true;
+    // hold every frame in memory (object URLs) so playback never re-fetches
+    await Promise.all(m.data.frames.map(async f=>{
+      try{ const r=await fetch(f.img); f.url=URL.createObjectURL(await r.blob()); }
+      catch(e){ f.url=f.img; }
+    }));
+    refitZoom();
+    // update just this move's button (no rail rebuild -> no scroll jump)
+    const btn=document.querySelector(`.mv[data-mv="${CSS.escape(id)}"] .n`);
+    if(btn) btn.textContent=`${m.frames}f`;
+    spin(null);
+  }
+  if(seq!==selSeq) return;                     // user moved on mid-fetch
+  // 1 timeline step = 1 game-frame (60/s): a cel held 5 frames occupies
+  // 5 steps, exactly as the engine plays it
+  m.ticks=[];
+  m.data.frames.forEach((f,ci)=>{ for(let k=0;k<f.dur;k++) m.ticks.push(ci); });
+  cur=id;
+  const r=el("range"); r.max=m.ticks.length-1; r.value=0;
+  draw();
+}
+function frames(){ return byId[cur].data.frames; }
+function ticks(){ return byId[cur].ticks; }
+function frame(){ return frames()[ticks()[fi]]; }
+
+function draw(){
+  const f=frame();
+  el("sprite").hidden=false;
+  el("sprite").src=f.url||f.img;
+  el("sprite").style.width=(f.w*ZOOM)+"px"; el("sprite").style.height=(f.h*ZOOM)+"px";
+  el("fcount").textContent=`frame ${fi+1} / ${ticks().length} · cel ${ticks()[fi]+1}/${frames().length}`;
+  el("range").value=fi;
+  drawBoxes(f); drawData(f);
+}
+
+// engine-space hitbox diagram. Raw box is [a,b,c,d]; plotted horizontal=(c..d), vertical=(a..b).
+function boxPts(b){ return { hx:[b[2],b[3]], vy:[b[0],b[1]] }; }
+function drawBoxes(f){
+  const cv=el("boxes"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const all=[...f.hurt,...f.hit,...f.push].map(boxPts);
+  let minX=-70,maxX=70,minY=-120,maxY=120;
+  for(const p of all){ minX=Math.min(minX,...p.hx); maxX=Math.max(maxX,...p.hx);
+    minY=Math.min(minY,...p.vy); maxY=Math.max(maxY,...p.vy); }
+  const pad=20, spanX=(maxX-minX)||1, spanY=(maxY-minY)||1;
+  const s=Math.min((W-pad*2)/spanX,(H-pad*2)/spanY);
+  const cx=W/2-((minX+maxX)/2)*s, cy=H/2-((minY+maxY)/2)*s;
+  const TX=x=>cx+x*s, TY=y=>cy+y*s;
+  ctx.strokeStyle="rgba(146,132,170,.4)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(TX(0)-7,TY(0)); ctx.lineTo(TX(0)+7,TY(0));
+  ctx.moveTo(TX(0),TY(0)-7); ctx.lineTo(TX(0),TY(0)+7); ctx.stroke();
+  const rect=(raw,col)=>{ const p=boxPts(raw);
+    const x=TX(Math.min(...p.hx)),y=TY(Math.min(...p.vy));
+    const w=Math.abs(p.hx[1]-p.hx[0])*s,h=Math.abs(p.vy[1]-p.vy[0])*s;
+    ctx.fillStyle=col+"26"; ctx.strokeStyle=col; ctx.lineWidth=1.4;
+    ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h); };
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  f.push.forEach(b=>rect(b,css("--push")));
+  f.hurt.forEach(b=>rect(b,css("--hurt")));
+  f.hit.forEach(b=>rect(b,css("--hit")));
+}
+function drawData(f){
+  el("framedata").innerHTML=
+    `<div class="drow"><span class="k">duration</span><span class="v">${f.dur} game-frame${f.dur>1?"s":""}</span></div>`+
+    `<div class="drow"><span class="k">hurtboxes</span><span class="v"><span class="hurt">${f.hurt.length}</span></span></div>`+
+    `<div class="drow"><span class="k">hitboxes</span><span class="v"><span class="hit">${f.hit.length}</span></span></div>`;
+}
+
+function tick(t){
+  if(playing && cur){
+    const dt=(t-last)/1000; last=t;
+    acc+=dt*60*speed;
+    let adv=0;
+    while(acc>=1){ acc-=1; adv++; }
+    if(adv){ fi=(fi+adv)%ticks().length; draw(); }
+  } else last=t;
+  requestAnimationFrame(tick);
+}
+el("play").onclick=()=>{ playing=!playing; el("play").textContent=playing?"❚❚ Pause":"► Play"; };
+el("prev").onclick=()=>{ playing=false; el("play").textContent="► Play"; if(cur){fi=(fi-1+ticks().length)%ticks().length; draw();} };
+el("next").onclick=()=>{ playing=false; el("play").textContent="► Play"; if(cur){fi=(fi+1)%ticks().length; draw();} };
+el("range").oninput=e=>{ playing=false; el("play").textContent="► Play"; if(cur){fi=+e.target.value; draw();} };
+document.querySelectorAll(".speed .btn").forEach(b=>b.onclick=()=>{
+  speed=+b.dataset.sp; document.querySelectorAll(".speed .btn").forEach(x=>x.setAttribute("aria-pressed",x===b));
+});
+
+function floor(){
+  const cv=el("floor"),ctx=cv.getContext("2d"),r=cv.getBoundingClientRect();
+  cv.width=r.width; cv.height=r.height; const W=cv.width,H=cv.height, gy=H-64;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle=css("--grid"); ctx.lineWidth=1;
+  for(let x=(W/2)%44;x<W;x+=44){ctx.beginPath();ctx.moveTo(x,gy);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=gy;y<H;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.strokeStyle=css("--accent")+"55"; ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy);ctx.stroke();
+  ctx.strokeStyle=css("--grid");
+  for(let i=1;i<8;i++){const x=W/2+((i%2?1:-1)*Math.ceil(i/2)*70);ctx.beginPath();ctx.moveTo(x,gy);ctx.lineTo(x,H);ctx.stroke();}
+}
+function relayout(){ floor(); computeZoom(); if(cur) draw(); }
+addEventListener("resize",relayout);
+new ResizeObserver(relayout).observe(document.querySelector(".stage"));
+(function(){
+  const grip=el("railgrip"), rootEl=document.documentElement;
+  const saved=localStorage.getItem("railw");
+  if(saved) rootEl.style.setProperty("--railw",saved+"px");
+  let startX=0,startW=0;
+  grip.addEventListener("pointerdown",e=>{
+    startX=e.clientX;
+    startW=document.querySelector(".rail").getBoundingClientRect().width;
+    grip.classList.add("drag"); grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener("pointermove",e=>{
+    if(!grip.classList.contains("drag")) return;
+    const w=Math.min(420,Math.max(140,startW+e.clientX-startX));
+    rootEl.style.setProperty("--railw",w+"px");
+  });
+  grip.addEventListener("pointerup",e=>{
+    grip.classList.remove("drag"); grip.releasePointerCapture(e.pointerId);
+    const w=parseInt(getComputedStyle(rootEl).getPropertyValue("--railw"))||196;
+    localStorage.setItem("railw",w);
+    relayout();
+  });
+})();
+computeZoom(); floor(); loadRoster(); requestAnimationFrame(tick);
+</script>

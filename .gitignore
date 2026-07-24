@@ -1,0 +1,41 @@
+# ── Python build artifacts (embed absolute source paths — never commit) ──
+__pycache__/
+*.pyc
+
+# ── Local tooling / editor state ──
+.claude/
+
+# ── User-local render cache (game art + machine-specific paths) ──
+viewer_cache/
+
+# ── Proprietary game code: the character shader compiled from the user's own
+#    install by make_shader.py (shader/*.bin) — never redistributed. ──
+shader/*.bin
+
+# ── Proprietary game DATA: extracted or rebuilt Skullgirls assets. Never
+#    commit these — drop-in extracts and tool outputs (gfs.py / foitc / artc /
+#    gfspack / newchar / lovebeam) are all game-derived. ──
+*.gfs
+*.foit
+*.art
+*.art-pt
+*.dds
+*.snd-wav
+*.spr.msb
+*.pcx
+*.gbs
+
+# ── RE workflow scratch / output dirs (hold extracted or rebuilt game data,
+#    including the sprite PNGs artc exports). Match at any depth. ──
+work/
+out/
+edits/
+sprites/
+stage_win/
+stage_art/
+shadow/
+artmod/
+
+# ── Tool backups & crash dumps (arenapatch/salpatch write .bak; RE .dmp) ──
+*.bak
+*.dmp
